@@ -12,7 +12,7 @@ import _D_Systems_STL
         normal: Vector(x: 0, y: 0, z: 1),
         Point(x: 0, y: 0, z: 0),
         Point(x: 1.5, y: 0, z: 0),
-        Point(x: 0, y: 0.1, z: -3e-7)
+        Point(x: 0, y: 0.125, z: -3.5)
     )
 
     static let marked = STL.Facet(
@@ -68,7 +68,7 @@ extension `3DSystems.STL Tests` {
     }
 
     @Test func `a text document reads back with its name and every bit of its numbers`() throws {
-        let values: [Float] = [0.1, 1 / 3, .leastNonzeroMagnitude, .greatestFiniteMagnitude, -0.0, 16_777_215, 1e-10]
+        let values: [Double] = [0.1, 1 / 3, .leastNonzeroMagnitude, .greatestFiniteMagnitude, -0.0, 9_007_199_254_740_991, 1e-10]
         let facets = values.map { value in
             STL.Facet(
                 normal: Vector(x: value, y: 0, z: 0),
@@ -152,16 +152,16 @@ extension `3DSystems.STL Tests` {
     @Test(
         arguments: [
             ("1", 1), ("+1", 1), ("-1", -1), ("1.5", 1.5), ("1.", 1), (".5", 0.5), ("-0", 0),
-            ("1e3", 1000), ("1E3", 1000), ("1.25e+2", 125), ("-2.5E-1", -0.25), ("0.000000e+00", 0), ("1e-60", 0),
-        ] as [(String, Float)]
+            ("1e3", 1000), ("1E3", 1000), ("1.25e+2", 125), ("-2.5E-1", -0.25), ("0.000000e+00", 0), ("1e-60", 1e-60),
+        ] as [(String, Double)]
     )
-    func `the text form takes signed decimals with and without an exponent`(source: String, value: Float) throws {
+    func `the text form takes signed decimals with and without an exponent`(source: String, value: Double) throws {
         let document = try Self.text(Self.solid(first: "\(source) 0 0"))
 
         #expect(document.facets.first?.first.x == value)
     }
 
-    @Test(arguments: ["nan", "inf", "-infinity", "0x10", "1,5", "1e99", "--1", "1e", "one", "."])
+    @Test(arguments: ["nan", "inf", "-infinity", "0x10", "1,5", "1e999", "--1", "1e", "one", "."])
     func `a word that is no finite decimal is refused with its line`(source: String) {
         #expect(throws: STL.Error.number(line: 4)) { try Self.text(Self.solid(first: "\(source) 0 0")) }
     }
@@ -205,5 +205,64 @@ extension `3DSystems.STL Tests` {
         #expect(throws: STL.Error.nonfinite(facet: 1)) { try STL(facets: [Self.facet, broken]).text() }
         #expect(throws: STL.Error.name) { try STL(name: "two\nlines").text() }
         #expect(throws: STL.Error.name) { try STL(name: " edge ").text() }
+    }
+}
+
+extension `3DSystems.STL Tests` {
+    @Test func `the binary form keeps the nearest 32 bit number of each value`() throws {
+        var fine = Self.facet
+        fine.first = Point(x: 0.1, y: 0, z: 0)
+
+        #expect(try STL(binary: STL(facets: [fine]).binary).facets.first?.first.x == Double(Float(0.1)))
+    }
+
+    @Test func `a text of several solids is read solid by solid`() throws {
+        let first = STL(name: "first", facets: [Self.facet])
+        let second = STL(name: "second")
+        let bytes = try first.text() + second.text()
+
+        #expect(try STL.solids(text: bytes) == [first, second])
+        #expect(try STL.solids(text: first.text()) == [first])
+        #expect(throws: STL.Error.expected("end", line: 10)) { try STL(text: bytes) }
+        #expect(throws: STL.Error.expected("solid", line: 12)) {
+            try STL.solids(text: bytes + [Byte](utf8: "extra"))
+        }
+    }
+
+    @Test func `the caller chooses the white space and the form of the numbers`() throws {
+        let layout = STL.Layout(facet: "", loop: "\t", vertex: "\t\t")
+        let bytes = try STL(name: "part", facets: [Self.marked]).text(layout: layout, number: { "\(Int($0))" })
+
+        #expect(
+            String(decoding: bytes.map(\.bitPattern), as: UTF8.self) == """
+                solid part
+                facet normal 0 -1 0
+                \touter loop
+                \t\tvertex 1 2 3
+                \t\tvertex 4 5 6
+                \t\tvertex 7 8 9
+                \tendloop
+                endfacet
+                endsolid part
+
+                """
+        )
+    }
+
+    @Test func `reading and writing stop when they are cancelled`() throws {
+        let document = STL(facets: [STL.Facet](repeating: Self.marked, count: 2000))
+        let text = try document.text()
+        func second() -> () -> Bool {
+            var asked = 0
+            return {
+                asked += 1
+                return asked == 2
+            }
+        }
+
+        #expect(throws: STL.Error.cancelled) { try STL(document.binary, isCancelled: second()) }
+        #expect(throws: STL.Error.cancelled) { try STL(text, isCancelled: second()) }
+        #expect(throws: STL.Error.cancelled) { try STL.solids(text: text, isCancelled: second()) }
+        #expect(throws: STL.Error.cancelled) { try document.text(isCancelled: second()) }
     }
 }

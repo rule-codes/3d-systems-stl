@@ -17,5 +17,7 @@ extension `3DSystems`.STL {
         case name
 
         case nonfinite(facet: Int)
+
+        case cancelled
     }
 }

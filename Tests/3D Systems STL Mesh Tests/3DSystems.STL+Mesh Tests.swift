@@ -10,7 +10,7 @@
     @Suite struct `3DSystems.STL+Mesh Tests` {
         typealias STL = `3DSystems`.STL
 
-        static let box = Mesh<Point<3, Float>>.box(lower: Point(x: 0, y: 0, z: 0), upper: Point(x: 1, y: 2, z: 3))
+        static let box = Mesh<Point<3, Double>>.box(lower: Point(x: 0, y: 0, z: 0), upper: Point(x: 1, y: 2, z: 3))
 
         @Test func `a box goes to a document and back in both forms`() throws {
             let document = STL(Self.box, name: "box")

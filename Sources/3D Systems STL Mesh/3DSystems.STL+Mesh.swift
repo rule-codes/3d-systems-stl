@@ -14,7 +14,7 @@
             header: Header = Header()
         ) {
             let triangles = mesh.map { point in
-                Point(x: Float(point.x), y: Float(point.y), z: Float(point.z))
+                Point(x: Double(point.x), y: Double(point.y), z: Double(point.z))
             }.triangulated
             let facets = zip(triangles.faces, triangles.areas()).map { face, area in
                 let corners = face.vertices.map { triangles.vertices[$0] }
@@ -23,12 +23,12 @@
             self.init(name: name, header: header, facets: facets)
         }
 
-        public var mesh: Mesh<Point<3, Float>> {
+        public var mesh: Mesh<Point<3, Double>> {
             Mesh(facets.map { Polygon($0.first, $0.second, $0.third) })
         }
 
-        static func unit(_ area: Vector<3, Float>) -> Vector<3, Float> {
-            do throws(Vector<3, Float>.Error) {
+        static func unit(_ area: Vector<3, Double>) -> Vector<3, Double> {
+            do throws(Vector<3, Double>.Error) {
                 return try area.normalized
             } catch {
                 return Vector(repeating: 0)

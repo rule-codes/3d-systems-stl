@@ -74,20 +74,20 @@ extension `3DSystems`.STL.Scanner {
         return false
     }
 
-    mutating func number() throws(`3DSystems`.STL.Error) -> Float {
+    mutating func number() throws(`3DSystems`.STL.Error) -> Double {
         guard let word = word(),
             word.allSatisfy({ (0x30...0x39).contains($0) || [0x2B, 0x2D, 0x2E, 0x45, 0x65].contains($0) }),
-            let value = Float(String(decoding: word, as: UTF8.self)),
+            let value = Double(String(decoding: word, as: UTF8.self)),
             value.isFinite
         else { throw .number(line: line) }
         return value
     }
 
-    mutating func triple() throws(`3DSystems`.STL.Error) -> Vector<3, Float> {
+    mutating func triple() throws(`3DSystems`.STL.Error) -> Vector<3, Double> {
         Vector(x: try number(), y: try number(), z: try number())
     }
 
-    mutating func vertex() throws(`3DSystems`.STL.Error) -> Point<3, Float> {
+    mutating func vertex() throws(`3DSystems`.STL.Error) -> Point<3, Double> {
         try expect("vertex")
         return Point(coordinates: try triple())
     }
