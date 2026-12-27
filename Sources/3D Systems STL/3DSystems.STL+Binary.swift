@@ -6,16 +6,16 @@ public import _D_Systems
 
 extension `3DSystems`.STL {
 
-    static let pace = 512
+    static var pace: Int { 512 }
 
-    static let prologue = Header.length + 4
+    static var prologue: Int { Header.length + 4 }
 
     public init(
         binary bytes: some Swift.Collection<Byte>,
         isCancelled: () -> Bool = { false }
     ) throws(Error) {
         let data = [Byte](bytes)
-        guard data.count >= Self.prologue, let stated = UInt32(bytes: data[Header.length..<Self.prologue]) else {
+        guard let stated = UInt32(bytes: data.dropFirst(Header.length).prefix(4)) else {
             throw .short(data.count)
         }
         guard Self.isExact(data.count, stated: stated) else {
@@ -23,48 +23,63 @@ extension `3DSystems`.STL {
         }
         var facets: [Facet] = []
         facets.reserveCapacity((data.count - Self.prologue) / Facet.length)
-        for start in stride(from: Self.prologue, to: data.count, by: Facet.length) {
+        var rest = data.span.part(from: Self.prologue)
+        while let facet = Facet(binary: rest.part(count: Facet.length)) {
             if facets.count.isMultiple(of: Self.pace), isCancelled() { throw .cancelled }
-            guard let facet = Facet(binary: data[start..<(start + Facet.length)]) else {
-                throw .short(data.count)
-            }
             facets.append(facet)
+            rest = rest.part(from: Facet.length)
         }
-        self.init(header: Header(checked: [Byte](data[..<Header.length])), facets: facets)
+        self.init(header: Header(checked: [Byte](data.prefix(Header.length))), facets: facets)
     }
 
     public var binary: [Byte] {
-        var bytes: [Byte] = []
-        bytes.reserveCapacity(Self.prologue + facets.count * Facet.length)
-        bytes.append(contentsOf: header.bytes)
-        bytes.append(contentsOf: UInt32(facets.count).bytes(endianness: .little))
-        for facet in facets { facet.write(to: &bytes) }
-        return bytes
+        get throws(Error) {
+            let count = try Self.size(facets.count, or: .facets(facets.count))
+            var bytes: [Byte] = []
+            bytes.reserveCapacity(Int(clamping: UInt64(Self.prologue) + UInt64(count) * UInt64(Facet.length)))
+            bytes.append(contentsOf: header.bytes)
+            count.bytes(into: &bytes, endianness: .little)
+            for facet in facets { facet.write(to: &bytes) }
+            return bytes
+        }
+    }
+
+    static func size(_ count: Int, upTo limit: UInt32 = .max, or error: Self.Error) throws(Error) -> UInt32 {
+        guard let size = UInt32(exactly: count), size <= limit else { throw error }
+        return size
     }
 
     static func isExact(_ length: Int, stated: UInt32) -> Bool {
-        UInt64(length - prologue) == UInt64(stated) * UInt64(Facet.length)
+        UInt64(exactly: length) == UInt64(prologue) + UInt64(stated) * UInt64(Facet.length)
     }
 }
 
 extension `3DSystems`.STL.Facet {
 
-    static let length = 50
+    static var length: Int { 50 }
 
-    init?(binary bytes: ArraySlice<Byte>) {
-        let start = bytes.startIndex
-        var values = InlineArray<12, Double>(repeating: 0)
-        for index in 0..<12 {
-            let offset = start + index * 4
-            guard let value = Float(bytes: bytes[offset..<(offset + 4)]) else { return nil }
-            values[index] = Double(value)
+    init?(binary bytes: borrowing Swift.Span<Byte>) {
+        func vector(_ bytes: borrowing Swift.Span<Byte>) -> Vector<3, Double>? {
+            guard let x = UInt32(bytes.part(count: 4)),
+                let y = UInt32(bytes.part(from: 4, count: 4)),
+                let z = UInt32(bytes.part(from: 8, count: 4))
+            else { return nil }
+            return Vector(
+                x: Double(Float(bitPattern: x)),
+                y: Double(Float(bitPattern: y)),
+                z: Double(Float(bitPattern: z))
+            )
         }
-        guard let attribute = UInt16(bytes: bytes[(start + 48)..<(start + 50)]) else { return nil }
+        guard let normal = vector(bytes), let first = vector(bytes.part(from: 12)),
+            let second = vector(bytes.part(from: 24)),
+            let third = vector(bytes.part(from: 36)),
+            let attribute = UInt16(bytes.part(from: 48))
+        else { return nil }
         self.init(
-            normal: Vector(x: values[0], y: values[1], z: values[2]),
-            Point(x: values[3], y: values[4], z: values[5]),
-            Point(x: values[6], y: values[7], z: values[8]),
-            Point(x: values[9], y: values[10], z: values[11]),
+            normal: normal,
+            Point(coordinates: first),
+            Point(coordinates: second),
+            Point(coordinates: third),
             attribute: attribute
         )
     }

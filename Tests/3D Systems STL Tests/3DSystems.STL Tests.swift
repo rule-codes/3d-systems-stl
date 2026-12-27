@@ -45,15 +45,15 @@ import _D_Systems_STL
 extension `3DSystems.STL Tests` {
     @Test func `a binary document reads back with its header and its attributes`() throws {
         let document = STL(header: try STL.Header([Byte](utf8: "made here")), facets: [Self.facet, Self.marked])
-        let bytes = document.binary
+        let bytes = try document.binary
 
         #expect(bytes.count == 84 + 2 * 50)
         #expect(try STL(binary: bytes) == document)
         #expect(try STL(bytes) == document)
     }
 
-    @Test func `the count and the attribute stand in little endian order`() {
-        let bytes = STL(facets: [Self.marked]).binary.map(\.bitPattern)
+    @Test func `the count and the attribute stand in little endian order`() throws {
+        let bytes = try STL(facets: [Self.marked]).binary.map(\.bitPattern)
 
         #expect(bytes[80..<84] == [1, 0, 0, 0])
         #expect(bytes[84..<96] == [0, 0, 0, 0, 0, 0, 0x80, 0xBF, 0, 0, 0, 0])
@@ -105,7 +105,7 @@ extension `3DSystems.STL Tests` {
 
     @Test func `a cut binary file that begins with solid is not taken for text`() throws {
         let header = try STL.Header([Byte](utf8: "solid of another program"))
-        let bytes = STL(header: header, facets: [Self.facet]).binary
+        let bytes = try STL(header: header, facets: [Self.facet]).binary
 
         #expect(throws: STL.Error.count(stated: 1, remaining: 49)) { try STL(bytes.dropLast()) }
     }
@@ -118,8 +118,8 @@ extension `3DSystems.STL Tests` {
         #expect(try STL(STL(header: solid, facets: [Self.facet]).binary).header == solid)
     }
 
-    @Test func `a binary file cut anywhere is refused and says what is there`() {
-        let bytes = STL(facets: [Self.facet, Self.marked]).binary
+    @Test func `a binary file cut anywhere is refused and says what is there`() throws {
+        let bytes = try STL(facets: [Self.facet, Self.marked]).binary
 
         for length in 0..<bytes.count {
             let expected: STL.Error = length < 84 ? .short(length) : .count(stated: 2, remaining: length - 84)
@@ -128,15 +128,15 @@ extension `3DSystems.STL Tests` {
         }
     }
 
-    @Test func `a count that does not match is refused`() {
-        var bytes = STL(facets: [Self.facet]).binary
+    @Test func `a count that does not match is refused`() throws {
+        var bytes = try STL(facets: [Self.facet]).binary
         bytes[80] = Byte(2)
         #expect(throws: STL.Error.count(stated: 2, remaining: 50)) { try STL(binary: bytes) }
 
         for index in 80..<84 { bytes[index] = Byte(0xFF) }
         #expect(throws: STL.Error.count(stated: .max, remaining: 50)) { try STL(binary: bytes) }
 
-        let long = STL(facets: [Self.facet]).binary + [Byte(0)]
+        let long = try STL(facets: [Self.facet]).binary + [Byte(0)]
         #expect(throws: STL.Error.count(stated: 1, remaining: 51)) { try STL(binary: long) }
     }
 
@@ -264,5 +264,22 @@ extension `3DSystems.STL Tests` {
         #expect(throws: STL.Error.cancelled) { try STL(text, isCancelled: second()) }
         #expect(throws: STL.Error.cancelled) { try STL.solids(text: text, isCancelled: second()) }
         #expect(throws: STL.Error.cancelled) { try document.text(isCancelled: second()) }
+    }
+
+    @Test func `reading and writing ask once for every 512 facets whether to stop`() throws {
+        let document = STL(facets: [STL.Facet](repeating: Self.marked, count: 1025))
+        let (binary, text) = (try document.binary, try document.text())
+        func asked(_ work: (() -> Bool) throws -> Void) rethrows -> Int {
+            var asked = 0
+            try work {
+                asked += 1
+                return false
+            }
+            return asked
+        }
+
+        #expect(try asked { _ = try STL(binary, isCancelled: $0) } == 3)
+        #expect(try asked { _ = try STL(text, isCancelled: $0) } == 3)
+        #expect(try asked { _ = try document.text(isCancelled: $0) } == 3)
     }
 }

@@ -15,16 +15,18 @@ extension `3DSystems`.STL {
 
 extension `3DSystems`.STL.Header {
 
-    static let length = 80
+    static var length: Int { 80 }
 
     public init() {
         self.init(checked: [Byte](repeating: Byte(0), count: Self.length))
     }
 
     public init(_ bytes: some Swift.Collection<Byte>) throws(`3DSystems`.STL.Error) {
-        guard bytes.count <= Self.length else { throw .header(bytes.count) }
-        var padded = [Byte](bytes)
-        padded.append(contentsOf: repeatElement(Byte(0), count: Self.length - padded.count))
+        _ = try `3DSystems`.STL.size(bytes.count, upTo: UInt32(Self.length), or: .header(bytes.count))
+        var padded: [Byte] = []
+        padded.reserveCapacity(Self.length)
+        padded.append(contentsOf: bytes)
+        while padded.count < Self.length { padded.append(Byte(0)) }
         self.init(checked: padded)
     }
 }

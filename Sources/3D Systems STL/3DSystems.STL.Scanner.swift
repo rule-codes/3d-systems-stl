@@ -7,14 +7,13 @@ extension `3DSystems`.STL {
 
     struct Scanner {
 
-        let bytes: [UInt8]
-
-        var position = 0
+        var ahead: ArraySlice<UInt8>
 
         var line = 1
 
         init(_ bytes: some Swift.Collection<Byte>) {
-            self.bytes = bytes.map(\.bitPattern)
+            let codes = bytes.map(\.bitPattern)
+            self.ahead = codes[...]
         }
     }
 }
@@ -26,24 +25,22 @@ extension `3DSystems`.STL.Scanner {
     }
 
     mutating func skip() {
-        while position < bytes.count, Self.isBlank(bytes[position]) {
-            if bytes[position] == 0x0A { line += 1 }
-            position += 1
+        while let byte = ahead.first, Self.isBlank(byte) {
+            if byte == 0x0A { line += 1 }
+            ahead = ahead.dropFirst()
         }
     }
 
     mutating func word() -> ArraySlice<UInt8>? {
         skip()
-        let start = position
-        while position < bytes.count, !Self.isBlank(bytes[position]) { position += 1 }
-        return start == position ? nil : bytes[start..<position]
+        let word = ahead.prefix { !Self.isBlank($0) }
+        ahead = ahead.dropFirst(word.count)
+        return word.isEmpty ? nil : word
     }
 
     mutating func rest() -> String {
-        var end = position
-        while end < bytes.count, bytes[end] != 0x0A, bytes[end] != 0x0D { end += 1 }
-        var text = bytes[position..<end]
-        position = end
+        var text = ahead.prefix { $0 != 0x0A && $0 != 0x0D }
+        ahead = ahead.dropFirst(text.count)
         while let first = text.first, Self.isBlank(first) { text.removeFirst() }
         while let last = text.last, Self.isBlank(last) { text.removeLast() }
         return String(decoding: text, as: UTF8.self)

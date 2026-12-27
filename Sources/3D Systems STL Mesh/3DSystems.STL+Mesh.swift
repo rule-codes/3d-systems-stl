@@ -16,9 +16,16 @@
             let triangles = mesh.map { point in
                 Point(x: Double(point.x), y: Double(point.y), z: Double(point.z))
             }.triangulated
-            let facets = zip(triangles.faces, triangles.areas()).map { face, area in
-                let corners = face.vertices.map { triangles.vertices[unchecked: $0] }
-                return Facet(normal: Self.unit(area), corners[0], corners[1], corners[2])
+            let points = triangles.vertices
+            var facets: [Facet] = []
+            facets.reserveCapacity(triangles.faces.count)
+            for (face, area) in zip(triangles.faces, triangles.areas()) {
+                var corners = face.vertices.lazy.compactMap { corner in
+                    Int(exactly: corner).flatMap { points.dropFirst(max(0, $0)).first }
+                }.makeIterator()
+                if let first = corners.next(), let second = corners.next(), let third = corners.next() {
+                    facets.append(Facet(normal: Self.unit(area), first, second, third))
+                }
             }
             self.init(name: name, header: header, facets: facets)
         }

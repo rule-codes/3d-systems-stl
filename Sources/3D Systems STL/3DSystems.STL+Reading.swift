@@ -18,7 +18,7 @@ extension `3DSystems`.STL {
 
     public static func isText(_ bytes: some Swift.Collection<Byte>) -> Bool {
         let start = [Byte](bytes.prefix(prologue))
-        if start.count == prologue, let stated = UInt32(bytes: start[Header.length..<prologue]),
+        if let stated = UInt32(bytes: start.dropFirst(Header.length)),
             isExact(bytes.count, stated: stated)
         {
             return false
