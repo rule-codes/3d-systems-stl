@@ -17,7 +17,7 @@
                 Point(x: Double(point.x), y: Double(point.y), z: Double(point.z))
             }.triangulated
             let facets = zip(triangles.faces, triangles.areas()).map { face, area in
-                let corners = face.vertices.map { triangles.vertices[$0] }
+                let corners = face.vertices.map { triangles.vertices[unchecked: $0] }
                 return Facet(normal: Self.unit(area), corners[0], corners[1], corners[2])
             }
             self.init(name: name, header: header, facets: facets)
