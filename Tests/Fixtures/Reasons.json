@@ -1,23 +1,16 @@
 [
   {
-    "place": "Sources/3D Systems STL Mesh/3DSystems.STL+Mesh.swift init call",
-    "digest": "5e4e151eeb88c3d5-ff78057086476620",
-    "claim": "safe",
-    "reason": "areas subtracts, multiplies and adds coordinates of the scalar of its mesh, and only an integer scalar can overflow there. This initializer builds triangles with Point(x: Double(point.x), y: Double(point.y), z: Double(point.z)), so the scalar is Double, whose arithmetic never traps.",
-    "writer": 10012
-  },
-  {
-    "place": "Sources/3D Systems STL/Swift.Span where Element == Byte.swift part index",
-    "digest": "47f5eba3461d7e2e-57c1d1e826cf7c68",
+    "place": "Sources/3D Systems STL/Swift.Span where Element == Byte.swift part precondition",
+    "digest": "95ef855fb5fac997-57c1d1e826cf7c68",
     "claim": "safe",
     "reason": "extracting(droppingFirst:) of the standard library stops only for a negative number and gives an empty span where the number passes the end. part(from:count:) is internal, and its callers hand over only literals of 0 and above, prologue, which is 84, and Facet.length, which is 50.",
-    "writer": 10012
+    "writer": 11706
   },
   {
-    "place": "Sources/3D Systems STL/Swift.Span where Element == Byte.swift part unseen",
-    "digest": "23db482f2f91ee6e-57c1d1e826cf7c68",
+    "place": "Sources/3D Systems STL/Swift.Span where Element == Byte.swift part precondition",
+    "digest": "582c1b415f71ab6d-57c1d1e826cf7c68",
     "claim": "safe",
     "reason": "extracting(first:) of the standard library stops only for a negative number and gives the whole span where the number passes the end. part(from:count:) is internal, and its callers hand over only literals of 0 and above, prologue, which is 84, and Facet.length, which is 50. Left out, count is Int.max.",
-    "writer": 10012
+    "writer": 11706
   }
 ]
