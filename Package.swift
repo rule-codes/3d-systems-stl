@@ -19,7 +19,7 @@ let package = Package(
         .trait(name: "Mesh", description: "3D Systems STL Mesh: a document from a mesh over points, and a mesh from a document")
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/3d-systems", branch: "main"),
+        .package(url: "https://github.com/rule-codes/3d-systems-publications", branch: "main"),
         .package(url: "https://github.com/rule-codes/binary", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/mesh", branch: "main"),
@@ -31,7 +31,7 @@ let package = Package(
         .target(
             name: "3D Systems STL",
             dependencies: [
-                .product(name: "3D Systems", package: "3d-systems"),
+                .product(name: "3D Systems", package: "3d-systems-publications"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Point", package: "point"),
