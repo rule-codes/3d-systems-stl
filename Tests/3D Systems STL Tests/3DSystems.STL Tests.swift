@@ -234,7 +234,7 @@ extension `3DSystems.STL Tests` {
         let bytes = try STL(name: "part", facets: [Self.marked]).text(layout: layout, number: { "\(Int($0))" })
 
         #expect(
-            String(decoding: bytes.map(\.bitPattern), as: UTF8.self) == """
+            String(decoding: bytes, as: UTF8.self) == """
                 solid part
                 facet normal 0 -1 0
                 \touter loop
